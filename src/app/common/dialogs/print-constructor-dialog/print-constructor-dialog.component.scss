@@ -116,3 +116,9 @@
     grid-column: 2;
   }
 }
+.print-constructor__pdf {
+  display: block;
+  width: 100%;
+  height: min(65vh, 740px);
+  border: 0;
+}

@@ -30,6 +30,7 @@ declare global {
       checkForUpdates: () => Promise<DesktopUpdateState>;
       onUpdateState: (callback: (state: DesktopUpdateState) => void) => () => void;
       installUpdate: () => void;
+      renderPrintPreview?: (html: string) => Promise<string>;
       onSaveBeforeClose?: (callback: (complete: (saved: boolean) => void) => void) => () => void;
     };
   }

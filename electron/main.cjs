@@ -3,6 +3,7 @@ const { autoUpdater } = require('electron-updater');
 const path = require('node:path');
 const { createUpdates } = require('./updates.cjs');
 const { protectWindowClose } = require('./window-close.cjs');
+const { renderPrintPreview } = require('./print-preview.cjs');
 
 const isDev = !app.isPackaged;
 const devServerUrl = process.env.ELECTRON_START_URL || 'http://localhost:4200';
@@ -22,6 +23,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      plugins: true,
     },
   });
 
@@ -79,6 +81,10 @@ function setupAutoUpdates() {
 
 app.whenReady().then(() => {
   setupAutoUpdates();
+  ipcMain.handle('render-print-preview', (event, html) => {
+    if (event.senderFrame !== mainWindow?.webContents.mainFrame) throw new Error('Invalid print preview sender');
+    return renderPrintPreview(html);
+  });
   createWindow();
 
   app.on('activate', () => {
