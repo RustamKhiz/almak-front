@@ -164,7 +164,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
 
   protected readonly prepayment = signal(0);
   protected readonly discount = signal(0);
-  protected readonly repeatAmountDue = computed(() => Math.max(0, this.orderTotal() - this.discount()));
 
   protected readonly orderItemEntity = OrderItemEntity;
   protected readonly orderTotal = computed(() => getOrderTotal(this.buildOrderPayload()));
@@ -180,8 +179,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
     isPaid: [false, [Validators.required]],
     defaultColor: [''],
     defaultCovering: this.fb.control<string | null>(null),
-    draftPrepayment: this.fb.control<number | null>(null, [Validators.min(0)]),
-    draftDiscount: this.fb.control<number | null>(null, [Validators.min(0)]),
   });
 
   constructor() {
@@ -526,9 +523,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
 
   private watchDraftChanges(): void {
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.currentDraft()?.sourceOrderId) {
-        this.discount.set(Math.max(this.form.controls.draftDiscount.value ?? 0, 0));
-      }
       this.autoSaveDraft();
     });
   }
@@ -685,6 +679,8 @@ export class OrderCreateComponent implements OnInit, OnChanges {
       this.ordersService.createOrder(
         {
           ...current,
+          prepayment: 0,
+          discount: 0,
           name: current.name.trim(),
           comment: current.comment.trim(),
           deliveryAddress: current.deliveryAddress.trim(),
@@ -747,7 +743,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
 
     this.prepayment.set(order.prepayment);
     this.discount.set(order.discount);
-    this.form.controls.draftDiscount.setValue(order.discount, { emitEvent: false });
 
     this.syncDeliveryState(order.needsDelivery, { clearAddressWhenDisabled: false });
     this.updateItemsValidationState();
@@ -793,12 +788,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
     );
     this.prepayment.set(Number(h['prepayment'] ?? 0));
     this.discount.set(Number(h['discount'] ?? 0));
-    this.form.controls.draftPrepayment.setValue(typeof h['prepayment'] === 'number' ? h['prepayment'] : null, {
-      emitEvent: false,
-    });
-    this.form.controls.draftDiscount.setValue(typeof h['discount'] === 'number' ? h['discount'] : null, {
-      emitEvent: false,
-    });
     this.syncDeliveryState(this.form.controls.needsDelivery.value, { clearAddressWhenDisabled: false });
   }
 
@@ -815,8 +804,6 @@ export class OrderCreateComponent implements OnInit, OnChanges {
         comment: value.comment || null,
         needsDelivery: value.needsDelivery,
         deliveryAddress: value.deliveryAddress || null,
-        prepayment: value.draftPrepayment,
-        discount: value.draftDiscount,
       };
       const changes = Object.entries(header).filter(([key, next]) => (current.order.header[key] ?? null) !== next);
       if (!changes.length) return true;

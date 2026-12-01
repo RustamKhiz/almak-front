@@ -80,7 +80,7 @@ describe('Opening incomplete AI drafts in the order editor', () => {
     expect(b).toBeTruthy();
     b.click();
   }
-  it('opens a repeated order with a blank date and saves edits to its copied discount', async () => {
+  it('opens an older repeated draft without payment fields and defaults its blank date', async () => {
     const server = TestBed.inject(ServerDraftsService);
     const row = server.create('manual', {
       ...emptyDraftDocument(),
@@ -115,12 +115,8 @@ describe('Opening incomplete AI drafts in the order editor', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('a[href="/order/42"]')?.textContent).toContain('заказа №42');
     expect(el.querySelector<HTMLInputElement>('[formControlName="date"]')?.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const discount = el.querySelector<HTMLInputElement>('[formControlName="draftDiscount"]')!;
-    expect(discount.value).toBe('300');
-    discount.value = '125';
-    discount.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
-    expect(server.records()[row.id].document.payload?.discount).toBe(125);
+    expect(el.textContent).not.toContain('Скидка');
+    expect(el.textContent).not.toContain('Предоплата');
   });
   it('keeps the space between first and last name during autosave and defaults only a missing date', async () => {
     await open();
@@ -342,18 +338,21 @@ describe('Opening incomplete AI drafts in the order editor', () => {
     expect(ai.active()!.editorState!.accepted).toBeFalse();
     expect(fixture.nativeElement.querySelectorAll('.door-item').length).toBe(2);
   });
-  it('saves amounts from the normal order form without replacing unknown amounts with zero', async () => {
+  it('hides payment fields in an AI draft', async () => {
     await open();
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('[formControlName="draftPrepayment"]');
-    input.value = '10000';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(ai.active()!.order.header['prepayment']).toBe(10000);
-    expect(ai.active()!.order.header['discount']).toBeUndefined();
+    expect(fixture.nativeElement.textContent).not.toContain('Предоплата');
+    expect(fixture.nativeElement.textContent).not.toContain('Скидка');
   });
   it('converts all product categories into real order collections on final save', async () => {
     ai.update(id, (draft) => {
-      draft.order.header = { name: 'Тест', phone: '79000000000', date: '2026-11-02', needsDelivery: false };
+      draft.order.header = {
+        name: 'Тест',
+        phone: '79000000000',
+        date: '2026-11-02',
+        needsDelivery: false,
+        prepayment: 10000,
+        discount: 300,
+      };
       draft.order.items = Object.entries(AI_SCHEMA.items).map(([type, def]) => {
         const fields: Record<string, AiValue> = {};
         for (const [key, field] of Object.entries(def.fields)) {
@@ -369,6 +368,8 @@ describe('Opening incomplete AI drafts in the order editor', () => {
     await fixture.whenStable();
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
     const payload = orders.createOrder.calls.mostRecent().args[0];
+    expect(payload.prepayment).toBe(0);
+    expect(payload.discount).toBe(0);
     for (const definition of Object.values(AI_SCHEMA.items)) expect(payload[definition.collection].length).toBe(1);
   });
 });
