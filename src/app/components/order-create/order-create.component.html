@@ -105,19 +105,6 @@
         }
       </mat-form-field>
 
-      @if (aiPartial()) {
-        <mat-form-field appearance="outline">
-          <mat-label>Предоплата, ₽</mat-label>
-          <input matInput type="number" min="0" formControlName="draftPrepayment" />
-        </mat-form-field>
-      }
-      @if (aiPartial() || currentDraft()?.sourceOrderId) {
-        <mat-form-field appearance="outline">
-          <mat-label>Скидка, ₽</mat-label>
-          <input matInput type="number" min="0" formControlName="draftDiscount" />
-        </mat-form-field>
-      }
-
       <div class="order-create__details-row">
         <div class="order-create__details-card">
           <div class="order-create__subcard">
@@ -216,12 +203,6 @@
           }
         </div>
       </div>
-      @if (currentDraft()?.sourceOrderId && discount() > 0) {
-        <div class="order-create__summary-row">
-          <div class="order-create__summary-label">К оплате с учётом скидки</div>
-          <div class="order-create__summary-value">{{ repeatAmountDue() | number: '1.0-0' }} ₽</div>
-        </div>
-      }
     </div>
 
     <div class="order-create__save-actions">

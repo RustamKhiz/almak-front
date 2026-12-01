@@ -30,4 +30,5 @@ contextBridge.exposeInMainWorld('almakDesktop', {
     return () => ipcRenderer.removeListener('update-state', listener);
   },
   installUpdate: () => ipcRenderer.send('install-update'),
+  renderPrintPreview: (html) => ipcRenderer.invoke('render-print-preview', html),
 });

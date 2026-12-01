@@ -236,6 +236,7 @@ export class OrderDocumentHtmlBuilderService {
             th { text-align: center; font-weight: bold; font-size: 12px; line-height: 1.05; }
             td { font-size: 12px; line-height: 1.05; }
             td.num { text-align: center; white-space: nowrap; }
+            td.size { text-align: center; word-break: normal; }
             td.money { text-align: right; white-space: nowrap; }
             .totals { margin-top: 8px; width: 260px; margin-left: auto; border: 1px solid #111; padding: 6px 8px; }
             .totals-row { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0; }
@@ -271,11 +272,9 @@ export class OrderDocumentHtmlBuilderService {
             .ultra-compact .comment { min-height: 24px; }
             .ultra-compact .footer-stamp-cell { width: 100px; }
             .ultra-compact .stamp { height: 48px; line-height: 48px; }
-            @media print { #print-btn-wrap { display: none; } }
           </style>
         </head>
         <body class="${layoutMode}">
-          ${this.buildPrintButton()}
           <div class="doc">
             ${this.buildHeader(orderId, issueDate)}
             <div class="section-title">Данные клиента</div>
@@ -300,7 +299,12 @@ export class OrderDocumentHtmlBuilderService {
     `;
   }
 
-  buildCustomOrderHtml(orderId: number, order: OrderCreatePayload, options: PrintConstructorOptions): string {
+  buildCustomOrderHtml(
+    orderId: number,
+    order: OrderCreatePayload,
+    options: PrintConstructorOptions,
+    pdfPreview = false,
+  ): string {
     const normalizedOptions = this.normalizePrintOptions(options);
     const selectedKeys = new Set(normalizedOptions.selectedItemKeys);
     const rows = this.buildCustomRows(order).filter((row) => selectedKeys.has(row.key));
@@ -343,20 +347,22 @@ export class OrderDocumentHtmlBuilderService {
             .meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; margin-bottom: 4px; }
             .meta-line { border-bottom: 1px dashed #666; padding-bottom: 2px; }
             table { width: 100%; border-collapse: collapse; margin-top: 6px; table-layout: fixed; mso-table-layout-alt: fixed; }
-            col.col-index { width: 26px; }
-            col.col-type { width: 100px; }
-            col.col-model { width: 85px; }
-            col.col-size { width: 62px; }
-            col.col-color { width: 122px; }
-            col.col-comment { width: 108px; }
-            col.col-count { width: 44px; }
-            col.col-price { width: 68px; }
-            col.col-amount { width: 65px; }
+            col.col-index { width: 3%; }
+            col.col-type { width: 11%; }
+            col.col-model { width: 10%; }
+            col.col-size { width: 9%; }
+            col.col-color { width: 13%; }
+            col.col-comment { width: 12%; }
+            col.col-supplier { width: 11%; }
+            col.col-count { width: 6%; }
+            col.col-price { width: 12%; }
+            col.col-amount { width: 13%; }
             th, td { border: 1px solid #111; padding: 3px 4px; vertical-align: top; word-break: break-word; overflow-wrap: anywhere; }
-            th { text-align: center; font-weight: bold; font-size: 12px; line-height: 1.05; }
+            th { padding-inline: 2px; text-align: center; font-weight: bold; font-size: 12px; line-height: 1.05; }
             td { font-size: 12px; line-height: 1.05; }
             td.num { text-align: center; white-space: nowrap; }
-            td.money { text-align: right; white-space: nowrap; }
+            td.size { text-align: center; word-break: normal; }
+            td.money { text-align: right; word-break: normal; }
             .totals { margin-top: 8px; width: 290px; margin-left: auto; border: 1px solid #111; padding: 6px 8px; }
             .totals-row { display: flex; justify-content: space-between; gap: 12px; margin: 2px 0; }
             .comment { margin-top: 8px; min-height: 34px; border: 1px solid #111; padding: 6px 8px; }
@@ -375,13 +381,12 @@ export class OrderDocumentHtmlBuilderService {
             .compact .sign-block { min-height: 48px; }
             .compact .sign-line { height: 28px; }
             .compact .stamp { height: 56px; line-height: 56px; }
-            @media print { #print-btn-wrap { display: none; } }
+            @media print { .doc { margin-inline: 1px; } }
           </style>
         </head>
         <body class="${layoutMode}">
-          ${this.buildPrintButton()}
           <div class="doc">
-            ${this.buildHeader(orderId, issueDate)}
+            ${this.buildHeader(orderId, issueDate, pdfPreview ? 'almak-print-logo.jpg' : undefined)}
             ${this.buildCustomMetaBlock(order, normalizedOptions)}
             <div class="section-title">Спецификация</div>
             <table>
@@ -409,15 +414,11 @@ export class OrderDocumentHtmlBuilderService {
     price: number,
     amount: number,
   ): string {
-    return `<tr><td class="num">${index}</td><td>${this.escapeHtml(type)}</td><td>${this.escapeHtml(title)}</td><td class="num">${this.escapeHtml(size)}</td><td>${this.escapeHtml(color)}</td><td>${this.escapeHtml(comment)}</td><td class="num">${count}</td><td class="money">${this.formatMoney(price)}</td><td class="money">${this.formatMoney(amount)}</td></tr>`;
+    return `<tr><td class="num">${index}</td><td>${this.escapeHtml(type)}</td><td>${this.escapeHtml(title)}</td><td class="size">${this.escapeHtml(size)}</td><td>${this.escapeHtml(color)}</td><td>${this.escapeHtml(comment)}</td><td class="num">${count}</td><td class="money">${this.formatMoney(price)}</td><td class="money">${this.formatMoney(amount)}</td></tr>`;
   }
 
-  private buildHeader(orderId: number, issueDate: string): string {
-    return `<table class="doc-header"><tbody><tr><td class="company-cell"><table class="company-wrap"><tbody><tr><td class="logo-cell"><img class="logo" src="${this.escapeHtml(this.getLogoSrc())}" alt="Логотип" width="76" height="76" /></td><td><div class="company"><div><strong>Двери Алмак</strong></div><div>ИП Хизриев С.С.</div><div>${this.escapeHtml(STORE_ADDRESS)}</div><div class="company-phone">Тел.: ${this.escapeHtml(STORE_PHONE)}</div></div></td></tr></tbody></table></td><td class="title-cell"><div class="order-title"><h1>ЗАКАЗ-НАРЯД</h1><div class="num">№ ${orderId} от ${issueDate}</div></div></td></tr></tbody></table>`;
-  }
-
-  private buildPrintButton(): string {
-    return '<div id="print-btn-wrap" style="position:fixed;top:16px;right:16px;z-index:9999;"><button onclick="window.print()" style="padding:10px 20px;font-size:14px;font-family:sans-serif;cursor:pointer;background:#1976d2;color:#fff;border:none;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.3);">🖨 Напечатать</button></div>';
+  private buildHeader(orderId: number, issueDate: string, logoSrc = this.getLogoSrc()): string {
+    return `<table class="doc-header"><tbody><tr><td class="company-cell"><table class="company-wrap"><tbody><tr><td class="logo-cell"><img class="logo" src="${this.escapeHtml(logoSrc)}" alt="Логотип" width="76" height="76" /></td><td><div class="company"><div><strong>Двери Алмак</strong></div><div>ИП Хизриев С.С.</div><div>${this.escapeHtml(STORE_ADDRESS)}</div><div class="company-phone">Тел.: ${this.escapeHtml(STORE_PHONE)}</div></div></td></tr></tbody></table></td><td class="title-cell"><div class="order-title"><h1>ЗАКАЗ-НАРЯД</h1><div class="num">№ ${orderId} от ${issueDate}</div></div></td></tr></tbody></table>`;
   }
 
   private buildFooter(): string {
@@ -454,7 +455,7 @@ export class OrderDocumentHtmlBuilderService {
 
   private buildCustomTableHead(showPrices: boolean, showComments: boolean, showSupplier: boolean): string {
     const commentCol = showComments ? '<col class="col-comment" />' : '';
-    const supplierCol = showSupplier ? '<col class="col-comment" />' : '';
+    const supplierCol = showSupplier ? '<col class="col-supplier" />' : '';
     const priceCols = showPrices ? '<col class="col-price" /><col class="col-amount" />' : '';
     const commentHead = showComments ? '<th>Комментарий</th>' : '';
     const supplierHead = showSupplier ? '<th>Поставщик</th>' : '';
@@ -476,7 +477,7 @@ export class OrderDocumentHtmlBuilderService {
       ? `<td class="money">${this.formatMoney(row.price)}</td><td class="money">${this.formatMoney(row.amount)}</td>`
       : '';
 
-    return `<tr><td class="num">${index}</td><td>${this.escapeHtml(row.type)}</td><td>${this.escapeHtml(row.title)}</td><td class="num">${this.escapeHtml(row.size)}</td><td>${this.escapeHtml(row.color)}</td>${commentCell}${supplierCell}<td class="num">${row.count}</td>${priceCells}</tr>`;
+    return `<tr><td class="num">${index}</td><td>${this.escapeHtml(row.type)}</td><td>${this.escapeHtml(row.title)}</td><td class="size">${this.escapeHtml(row.size)}</td><td>${this.escapeHtml(row.color)}</td>${commentCell}${supplierCell}<td class="num">${row.count}</td>${priceCells}</tr>`;
   }
 
   private buildCustomTotalsBlock(
@@ -642,7 +643,7 @@ export class OrderDocumentHtmlBuilderService {
     const platbandExtraCount = Math.max(0, Number((item.platbandCount - item.platbandSetCount).toFixed(1)));
     const platbandTotal = getPlatbandTotal(item);
 
-    if (item.frameBoxCount > 0 || frameTotal > 0) {
+    if (item.frameCount > 0) {
       rows.push({
         ...common,
         title: 'Коробка',

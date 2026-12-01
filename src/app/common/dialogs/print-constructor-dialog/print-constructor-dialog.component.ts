@@ -1,5 +1,8 @@
-﻿import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { OrderPdfPreviewService } from '../../../services/order-pdf-preview.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -31,6 +34,17 @@ import { DraggableDialogTitleComponent } from '../draggable-dialog-title/draggab
 export class PrintConstructorDialogComponent {
   private readonly dialogRef = inject(MatDialogRef<PrintConstructorDialogComponent, PrintConstructorDialogResult>);
   protected readonly data = inject<PrintConstructorDialogData>(MAT_DIALOG_DATA);
+  private readonly pdf = inject(OrderPdfPreviewService);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly previewUrl = signal<SafeResourceUrl | null>(null);
+  protected readonly previewBusy = signal(false);
+  protected readonly previewError = signal('');
+  private objectUrl?: string;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.closePreview());
+  }
 
   protected readonly items = this.buildItems();
   protected readonly selectedKeys = signal<ReadonlySet<string>>(new Set(this.items.map((item) => item.key)));
@@ -147,21 +161,50 @@ export class PrintConstructorDialogComponent {
   }
 
   protected close(action: 'print' | 'download'): void {
-    this.dialogRef.close({
-      action,
-      options: {
-        selectedItemKeys: [...this.selectedKeys()],
-        showPrices: this.showPrices(),
-        showTotals: this.showPrices() && this.showTotals(),
-        showDiscount: this.showPrices() && this.showTotals() && this.showDiscount(),
-        showPayments: this.showPrices() && this.showTotals() && this.showPayments(),
-        showCustomerInfo: this.showCustomerInfo(),
-        showDeliveryInfo: this.showDeliveryInfo(),
-        showComments: this.showComments(),
-        showSignatures: this.showSignatures(),
-        showSupplier: this.showSupplier(),
-      },
-    });
+    this.dialogRef.close({ action, options: this.getOptions() });
+  }
+
+  protected async openPreview(): Promise<void> {
+    if (this.previewBusy() || !this.selectedCount()) return;
+    this.previewBusy.set(true);
+    this.previewError.set('');
+    try {
+      const file = await this.pdf.render(this.data.orderId, this.data.order, this.getOptions());
+      if (this.destroyRef.destroyed) return;
+      this.objectUrl = URL.createObjectURL(file);
+      this.previewUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.objectUrl));
+    } catch (error) {
+      if (!this.destroyRef.destroyed) {
+        this.previewError.set(
+          error instanceof HttpErrorResponse && error.status === 429
+            ? 'Сейчас формируется другой документ. Попробуйте ещё раз.'
+            : 'Не удалось сформировать PDF. Попробуйте ещё раз.',
+        );
+      }
+    } finally {
+      this.previewBusy.set(false);
+    }
+  }
+
+  protected closePreview(): void {
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = undefined;
+    this.previewUrl.set(null);
+  }
+
+  private getOptions(): PrintConstructorDialogResult['options'] {
+    return {
+      selectedItemKeys: [...this.selectedKeys()],
+      showPrices: this.showPrices(),
+      showTotals: this.showPrices() && this.showTotals(),
+      showDiscount: this.showPrices() && this.showTotals() && this.showDiscount(),
+      showPayments: this.showPrices() && this.showTotals() && this.showPayments(),
+      showCustomerInfo: this.showCustomerInfo(),
+      showDeliveryInfo: this.showDeliveryInfo(),
+      showComments: this.showComments(),
+      showSignatures: this.showSignatures(),
+      showSupplier: this.showSupplier(),
+    };
   }
 
   private selectAll(): void {
